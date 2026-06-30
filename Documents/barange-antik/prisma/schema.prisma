@@ -3,24 +3,61 @@ generator client {
   provider = "prisma-client-js"
 }
 
-// Perhatikan: tidak ada baris `url` di sini
 datasource db {
   provider = "mysql"
+  // Baris url sudah dihapus total dari sini karena sudah diatur di prisma.config.ts
+}
+
+// Untuk Login Pengguna & Admin
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique @db.VarChar(191)
+  password  String   @db.VarChar(255) // Tempat menyimpan password yang sudah di-hash
+  role      String   @default("USER") // untuk kontrol hak akses
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  orders    Order[]  // Relasi ke tabel Order (Satu user bisa punya banyak pesanan)
 }
 
 model Category {
-  id        Int            @id @default(autoincrement())
-  name      String         @unique @db.VarChar(100)
-  antiques  AntiqueItem[]
+  id       Int           @id @default(autoincrement())
+  name     String        @unique @db.VarChar(100)
+  antiques AntiqueItem[]
 }
 
+// MODIFIKASI MODEL ANTIQUEITEM (Ditambahkan relasi ke OrderItem dan kolom stok)
 model AntiqueItem {
-  id          Int      @id @default(autoincrement())
-  name        String   @db.VarChar(255)
-  description String   @db.Text
-  price       Decimal  @db.Decimal(10,2)
+  id          Int         @id @default(autoincrement())
+  name        String      @db.VarChar(255)
+  description String      @db.Text
+  price       Decimal     @db.Decimal(10, 2)
+  stock       Int         @default(1) // Tambahan kolom stok untuk membatasi pembelian
   categoryId  Int
-  category    Category @relation(fields: [categoryId], references: [id])
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  category    Category    @relation(fields: [categoryId], references: [id])
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  orderItems  OrderItem[] // Relasi untuk mencatat barang ini dipesan di mana saja
+}
+
+// 2. TAMBAHKAN MODEL ORDER (Untuk menampung struk/nota pesanan user)
+model Order {
+  id         Int         @id @default(autoincrement())
+  userId     Int
+  user       User        @relation(fields: [userId], references: [id])
+  totalPrice Decimal     @db.Decimal(10, 2)
+  status     String      @default("PENDING") // PENDING, PAID, SHIPPED, COMPLETED, CANCELLED
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  orderItems OrderItem[]
+}
+
+// 3. TAMBAHKAN MODEL ORDERITEM (Detail barang apa saja yang dibeli di dalam satu Order)
+model OrderItem {
+  id            Int         @id @default(autoincrement())
+  orderId       Int
+  order         Order       @relation(fields: [orderId], references: [id])
+  antiqueItemId Int
+  antiqueItem   AntiqueItem @relation(fields: [antiqueItemId], references: [id])
+  quantity      Int
+  priceAtBuy    Decimal     @db.Decimal(10, 2) // Mencatat harga barang saat dibeli
 }
